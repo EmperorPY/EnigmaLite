@@ -1,51 +1,74 @@
-# EnigmaLite v1.1
+# EnigmaLite v1.2
 
 ## What it does
 
-EnigmaLite is a light-weight messaging encryption system that uses various encryption measures to protect and secure your messages.
+EnigmaLite is a lightweight messaging encryption system that uses industry-standard cryptographic measures to protect and secure your messages. Built with a focus on security, usability, and cross-platform compatibility.
 
 ## Features
 
-* Fast but secure hashing
-* Safe UI so nobody can peek at your password
-* Clean GUI for ease of use
-* Compact size to fit any display
+- **Configurable Security**: Customizable hash iterations for encryption strength control
+- **Real-time Validation**: Live password strength and hash validation as you type
+- **Cross-platform Support**: Works on Windows, macOS, and Linux with pyperclip
+- **Secure UI**: Password masking with show/hide toggle
+- **Clean GUI**: Modern CustomTkinter interface with light/dark mode
+- **Keyboard Shortcuts**: Power-user friendly with global key bindings
+- **Privacy Features**: "Leave No Trace" button to instantly clear all data
+- **Password Generator**: Integrated password generator for secure credential creation
+- **Responsive Design**: Compact size to fit any display
 
-## What I learned
+## Keyboard Shortcuts
 
-* Refreshed on encryption
-* Data extraction and separation
+| Shortcut | Action |
+|----------|--------|
+| `Ctrl + E` | Encrypt message |
+| `Ctrl + D` | Decrypt message |
+| `Ctrl + W` | Clear all fields (Leave No Trace) |
+| `Ctrl + Q` | Quit application |
 
 ## How to run
 
-Make sure you install the required cryptography package and extra packages first:
-```bash 
+Make sure you install the required packages first:
+
+```bash
 pip install cryptography
-```
-```bash
 pip install customtkinter
-```
-```bash
 pip install pyperclip
 ```
+
 Then download the script files and run the Python file:
+
 ```bash
 python EnigmaLite.py
 ```
 
+**Note**: To use the password generator feature, ensure `pgen_for_enigma.py` is in the same directory as `EnigmaLite.py`.
+
 ## Made with
 
-Python, cryptography.
+Python, cryptography, CustomTkinter, pyperclip
 
-## Improvements from previous versions
+## What I learned
 
-* Pyperclip for linux users.
-* Custom hashing amount.
-* Wider and more concise error handling.
+- Advanced encryption techniques (Fernet, PBKDF2HMAC, SHA-256)
+- Key derivation and salt management
+- Cross-platform clipboard integration
+- Event-driven GUI programming
+- Real-time input validation
+- Keyboard binding implementation
+- Subprocess integration for external tools
+- Theme switching and UI state management
 
-## Future Imporvements
+## Improvements from v1.1
 
-* Asymmetric encryption?
-* Password strength label
-* Password gen?
+- Added real-time password strength indicator
+- Added real-time hash validation
+- Implemented keyboard shortcuts (Ctrl+E, Ctrl+D, Ctrl+W, Ctrl+Q)
+- Added light/dark mode toggle
+- Integrated password generator via subprocess
+- Added "Leave No Trace" functionality
+- Improved error handling and user feedback
+- Enhanced UI layout and spacing
 
+## Future Improvements
+
+- Asymmetric encryption (RSA/ECC support)
