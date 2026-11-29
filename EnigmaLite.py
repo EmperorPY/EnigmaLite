@@ -139,12 +139,15 @@ def change_mode():
         ctk.set_appearance_mode("dark")
     
 def wipe():
-    input_box.delete(0, ctk.END)
-    output_box.delete(0, ctk.END)
-    password_entry.delete(0, ctk.END)
-    hash_entry.delete(0, ctk.END)
+    input_box.delete("1.0", "end")
+    output_box.delete("1.0", "end")
+    password_entry.delete(0, "end")
+    password_entry.configure(placeholder_text="Shared Password")  # Restore placeholder
+    hash_entry.delete(0, "end")
+    hash_entry.configure(placeholder_text="Hash Amount")  # Restore placeholder
     strength_plabel.configure(text="Empty", text_color="#ef4444")
     strength_hlabel.configure(text="Empty", text_color="#ef4444")
+
 # --- CUSTOMTKINTER UI ---
 ctk.set_appearance_mode("dark")  # Sets theme to dark mode
 app = ctk.CTk()  # Creates main window
@@ -154,12 +157,10 @@ app.resizable(False, False)  # Disables window resizing
 
 
 # Strenght Comparisons
-
 upperletters = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 letters = list("abcdefghijklmnopqrstuvwxyz")
 numbers = list("0123456789")
 symbols = list("!@#$%^&*()_+-=[]{}|;:,.<>?")
-
 
 
 # Layout Widgets
