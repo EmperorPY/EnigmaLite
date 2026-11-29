@@ -1,4 +1,4 @@
-# EnigmaLite
+# EnigmaLite v1.1
 
 ## What it does
 
@@ -18,15 +18,18 @@ EnigmaLite is a light-weight messaging encryption system that uses various encry
 
 ## How to run
 
-Make sure you install the required cryptography package and GUI package first:
+Make sure you install the required cryptography package and extra packages first:
 ```bash 
 pip install cryptography
 ```
 ```bash
 pip install customtkinter
 ```
-Then download the script files and run the Python file:
+```bash
+pip install pyperclip
 ```
+Then download the script files and run the Python file:
+```bash
 python EnigmaLite.py
 ```
 
@@ -34,7 +37,15 @@ python EnigmaLite.py
 
 Python, cryptography.
 
+## Improvements from previous versions
+
+* Pyperclip for linux users.
+* Custom hashing amount.
+* Wider and more concise error handling.
+
 ## Future Imporvements
 
 * Asymmetric encryption?
-* Pyperclip for linux users.
+* Password strength label
+* Password gen?
+
