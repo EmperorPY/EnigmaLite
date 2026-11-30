@@ -9,6 +9,11 @@ c = list("!@#$%^&*()_+-=[]{}|;:,.<>?")
 
 def genp():
     rp = ''.join(random.choice(l + u + n + c) for _ in range(16))
+    for char in rp:
+        if char in l + u + n + c:
+            continue
+        else:
+            genp()
     plabel.configure(text=rp)
     return rp
 
