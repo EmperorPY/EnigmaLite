@@ -1,4 +1,6 @@
-# EnigmaLite v1.2
+# EnigmaLite v1.3
+
+This is a project i made building with python.
 
 ## What it does
 
@@ -12,8 +14,10 @@ EnigmaLite is a lightweight messaging encryption system that uses industry-stand
 - **Secure UI**: Password masking with show/hide toggle
 - **Clean GUI**: Modern CustomTkinter interface with light/dark mode
 - **Keyboard Shortcuts**: Power-user friendly with global key bindings
-- **Privacy Features**: "Leave No Trace" button to instantly clear all data
+- **Privacy Features**: "Clear all" button to instantly clear all data
 - **Password Generator**: Integrated password generator for secure credential creation
+- **Read-only Output**: Output box is disabled after encryption/decryption to prevent accidental editing
+- **Auto-clear Timers**: Status resets after 10 seconds, auto-wipe after 30 seconds
 - **Responsive Design**: Compact size to fit any display
 
 ## Keyboard Shortcuts
@@ -22,8 +26,12 @@ EnigmaLite is a lightweight messaging encryption system that uses industry-stand
 |----------|--------|
 | `Ctrl + E` | Encrypt message |
 | `Ctrl + D` | Decrypt message |
-| `Ctrl + W` | Clear all fields (Leave No Trace) |
+| `Ctrl + W` | Clear all fields |
 | `Ctrl + Q` | Quit application |
+| `Ctrl + P` | Open password generator |
+| `Ctrl + M` | Toggle light/dark mode |
+| `Ctrl + S` | Show password |
+| `Ctrl + Shift + S` | Hide password |
 
 ## How to run
 
@@ -57,18 +65,22 @@ Python, cryptography, CustomTkinter, pyperclip
 - Keyboard binding implementation
 - Subprocess integration for external tools
 - Theme switching and UI state management
+- Timer-based automation for security
 
-## Improvements from v1.1
+## Improvements from v1.2
 
-- Added real-time password strength indicator
-- Added real-time hash validation
-- Implemented keyboard shortcuts (Ctrl+E, Ctrl+D, Ctrl+W, Ctrl+Q)
-- Added light/dark mode toggle
-- Integrated password generator via subprocess
-- Added "Leave No Trace" functionality
-- Improved error handling and user feedback
-- Enhanced UI layout and spacing
+- Added Ctrl+P shortcut for password generator
+- Added Ctrl+M shortcut for theme toggle
+- Added Ctrl+S shortcut to show password
+- Added Ctrl+Shift+S shortcut to hide password
+- Made output box read-only by default to prevent accidental editing
+- Added "Cleared🧹" status message with 5-second auto-reset
+- Updated version label to display version number
+- Improved error handling
+
 
 ## Future Improvements
 
-- Asymmetric encryption (RSA/ECC support)
+- File encryption/decryption
+- Built-in password generator (integrated into UI instead of subprocess)
+- Multiple encryption modes (AES-256, ChaCha20)
