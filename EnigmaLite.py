@@ -9,30 +9,30 @@ import subprocess  # Launches external Python scripts
 import sys  # Provides system executable path
 
 # --- ENCRYPTION FUNCTIONS ---
-def make_key(password, salt):  # Derives encryption key from password and salt
+def make_key(password, salt, iterations):  # Derives encryption key from password, salt and iterations
     kdf = PBKDF2HMAC(  # Initialize key derivation function
         algorithm=hashes.SHA256(),  # Use SHA-256 as hash algorithm
         length=32,  # 32-byte key for Fernet
         salt=salt,  # Random salt for key derivation
-        iterations=int(hash_entry.get()),  # Configurable hash iterations
+        iterations=iterations,  # Passed in, not read from the widget
     )
     return base64.urlsafe_b64encode(kdf.derive(password))  # Return encoded key
 
 
-def encrypt_text(message, password):  # Encrypts message with password
+def encrypt_text(message, password, iterations):  # Encrypts message with password and iterations
     salt = os.urandom(16)  # Generate random salt
-    key = make_key(password=password.encode(), salt=salt)  # Derive encryption key
+    key = make_key(password=password.encode(), salt=salt, iterations=iterations)  # Derive encryption key
     f = Fernet(key)  # Initialize Fernet with derived key
     encrypted = f.encrypt(message.encode())  # Encrypt the message
     combined = salt + encrypted  # Prepend salt to ciphertext
     return base64.urlsafe_b64encode(combined).decode()  # Return as base64 string
 
 
-def decrypt_text(pasted, password):  # Decrypts encrypted message with password
+def decrypt_text(pasted, password, iterations):  # Decrypts encrypted message with password and iterations
     raw_data = base64.urlsafe_b64decode(pasted.encode())  # Decode base64 to bytes
     salt = raw_data[:16]  # Extract salt from first 16 bytes
     decryption_message = raw_data[16:]  # Extract ciphertext (remaining bytes)
-    key = make_key(password=password.encode(), salt=salt)  # Recreate encryption key
+    key = make_key(password=password.encode(), salt=salt, iterations=iterations)  # Recreate encryption key
     f = Fernet(key)  # Initialize Fernet with key
     return f.decrypt(decryption_message).decode()  # Decrypt and return as string
 
@@ -52,7 +52,8 @@ def handle_encrypt():  # Handle encrypt button click
         status_label.configure(text="⚠️ Iterations must be a number greater than 0.", text_color="#f59e0b")
         input_box.configure(state="normal")  # Re-enable input
         return  # Exit validation failed
-    result = encrypt_text(msg, pwd)  # Perform encryption
+    iterations = max(100_000, int(hash_entry.get().strip()))  # Minimum 100k iterations
+    result = encrypt_text(msg, pwd, iterations)  # Perform encryption
     output_box.configure(state="normal")  # Temporarily enable output
     output_box.delete("1.0", "end")  # Clear previous output
     output_box.insert("1.0", result)  # Display encrypted result
@@ -62,7 +63,7 @@ def handle_encrypt():  # Handle encrypt button click
         input_box.configure(state="normal")  # Re-enable input
         app.after(10000, lambda: status_label.configure(text="Ready", text_color="#6b7280"))  # Reset status after 10s
         app.after(30000, lambda: wipe())  # Auto-wipe after 30s
-    
+
 
 def handle_decrypt():  # Handle decrypt button click
     token = input_box.get("1.0", "end-1c").strip()  # Get encrypted text
@@ -75,7 +76,8 @@ def handle_decrypt():  # Handle decrypt button click
         return  # Exit validation failed
 
     try:  # Attempt decryption
-        result = decrypt_text(token, pwd)  # Decrypt the message
+        iterations = max(100_000, int(hash_entry.get().strip()))  # Minimum 100k iterations
+        result = decrypt_text(token, pwd, iterations)  # Decrypt the message
         output_box.configure(state="normal")  # Temporarily enable output
         output_box.delete("1.0", "end")  # Clear previous output
         output_box.insert("1.0", result)  # Display decrypted result
@@ -86,7 +88,7 @@ def handle_decrypt():  # Handle decrypt button click
             app.after(30000, lambda: wipe())  # Auto-wipe after 30s
     except Exception:  # Handle decryption failure
         status_label.configure(text="❌ Wrong password or corrupted text.", text_color="#ef4444")  # Error message
-        output_box.delete("0.0", "end")  # Clear output on error
+        output_box.delete("1.0", "end")  # Clear output on error
 
 
 def copy_output():  # Copy result to clipboard
@@ -94,7 +96,7 @@ def copy_output():  # Copy result to clipboard
     if text:  # Only copy if not empty
         pyperclip.copy(text)  # Copy to system clipboard
         status_label.configure(text="📋 Copied to clipboard!", text_color="#3b82f6")  # Confirmation message
-        
+
 
 def toggle_password():  # Toggle password visibility
     if show_pwd_var.get():  # If checkbox is checked
@@ -153,8 +155,8 @@ def change_mode():  # Toggle between light and dark mode
         ctk.set_appearance_mode("light")
     else:  # Odd iterations = dark mode
         ctk.set_appearance_mode("dark")
-    
-    
+
+
 def wipe():  # Clear all fields and reset UI
     input_box.delete("1.0", "end")  # Clear input box
     output_box.delete("1.0", "end")  # Clear output box
