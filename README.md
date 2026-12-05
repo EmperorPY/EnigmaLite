@@ -24,6 +24,7 @@ EnigmaLite is a lightweight messaging encryption system that uses industry-stand
 - **User Guide**: Built-in help documentation with shortcut reference
 - **Paste Output**: Quick-paste from clipboard to input field
 - **Responsive Design**: Compact size to fit any display
+- Secure and untraceable random password generator using the secrets library.
 
 ## Keyboard Shortcuts
 
@@ -93,6 +94,7 @@ Python, cryptography, CustomTkinter, pyperclip
 - Improved error messages for invalid hash iterations
 - Enhanced password generator to auto-reveal generated passwords and direct integration rather than external scripts
 - Updated version to v1.4
+- Secrets library for secure password generation
 
 ## Future Improvements
 
