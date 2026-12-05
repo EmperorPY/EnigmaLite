@@ -2,11 +2,13 @@ import base64  # Encodes/decodes binary data to text format
 import os  # Handles file paths and generates random bytes
 from cryptography.fernet import Fernet  # Symmetric encryption library
 from cryptography.hazmat.primitives import hashes  # Cryptographic hash functions
-from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC  # Key derivation function
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC  # Key derivation function and encryption mode 1
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # Encryption mode 2
+from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305 # Encryption mode 3
+from tkinter import messagebox # Shows message boxes; help guide
 import customtkinter as ctk  # Modern GUI framework
 import pyperclip  # Cross-platform clipboard operations
-import subprocess  # Launches external Python scripts
-import sys  # Provides system executable path
+import secrets # Safer version of the random import; good for securtiy
 
 # --- ENCRYPTION FUNCTIONS ---
 def make_key(password, salt, iterations):  # Derives encryption key from password, salt and iterations
@@ -17,6 +19,16 @@ def make_key(password, salt, iterations):  # Derives encryption key from passwor
         iterations=iterations,  # Passed in, not read from the widget
     )
     return base64.urlsafe_b64encode(kdf.derive(password))  # Return encoded key
+
+
+def _raw_key(password, salt, iterations):  # Raw 32-byte key for AEAD modes
+    kdf = PBKDF2HMAC(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=salt,
+        iterations=iterations,
+    )
+    return kdf.derive(password.encode())  # Raw bytes, not base64
 
 
 def encrypt_text(message, password, iterations):  # Encrypts message with password and iterations
@@ -36,13 +48,73 @@ def decrypt_text(pasted, password, iterations):  # Decrypts encrypted message wi
     f = Fernet(key)  # Initialize Fernet with key
     return f.decrypt(decryption_message).decode()  # Decrypt and return as string
 
-def pgen():  # Launch password generator in new window
-    script_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pgen_for_enigma.py")
-    subprocess.Popen([sys.executable, script_dir])  # Open in separate process
+
+def encrypt_gcm(message, password, iterations):  # AES-GCM encrypt
+    salt = os.urandom(16)
+    nonce = os.urandom(12)  # Fresh nonce every time — never reuse
+    key = _raw_key(password, salt, iterations)
+    ciphertext = AESGCM(key).encrypt(nonce, message.encode(), None)
+    combined = salt + nonce + ciphertext  # salt(16) + nonce(12) + ciphertext
+    return "GCM:" + base64.urlsafe_b64encode(combined).decode()
+
+
+def decrypt_gcm(pasted, password, iterations):  # AES-GCM decrypt
+    raw_data = base64.urlsafe_b64decode(pasted[4:].encode())  # strip "GCM:"
+    salt = raw_data[:16]
+    nonce = raw_data[16:28]
+    ciphertext = raw_data[28:]
+    key = _raw_key(password, salt, iterations)
+    return AESGCM(key).decrypt(nonce, ciphertext, None).decode()
+
+
+def encrypt_chacha(message, password, iterations):  # ChaCha20-Poly1305 encrypt
+    salt = os.urandom(16)
+    nonce = os.urandom(12)
+    key = _raw_key(password, salt, iterations)
+    ciphertext = ChaCha20Poly1305(key).encrypt(nonce, message.encode(), None)
+    combined = salt + nonce + ciphertext
+    return "CHA:" + base64.urlsafe_b64encode(combined).decode()
+
+
+def decrypt_chacha(pasted, password, iterations):  # ChaCha20-Poly1305 decrypt
+    raw_data = base64.urlsafe_b64decode(pasted[4:].encode())  # strip "CHA:"
+    salt = raw_data[:16]
+    nonce = raw_data[16:28]
+    ciphertext = raw_data[28:]
+    key = _raw_key(password, salt, iterations)
+    return ChaCha20Poly1305(key).decrypt(nonce, ciphertext, None).decode()
+
+
+def encrypt_with_mode(mode, message, password, iterations):  # Pick encryption mode
+    if mode == "AES-GCM":
+        return encrypt_gcm(message, password, iterations)
+    if mode == "ChaCha20":
+        return encrypt_chacha(message, password, iterations)
+    return encrypt_text(message, password, iterations)  # default: PBKDF2HMAC/Fernet
+
+
+def decrypt_with_mode(token, password, iterations):  # Auto-detect mode from prefix
+    if token.startswith("GCM:"):
+        return decrypt_gcm(token, password, iterations)
+    if token.startswith("CHA:"):
+        return decrypt_chacha(token, password, iterations)
+    return decrypt_text(token, password, iterations)  # default: Fernet (old messages)
+
+
+def pgen():
+    chars = "".join(upperletters + letters + numbers + symbols)
+    password = "".join(secrets.choice(chars) for _ in range(16))
+    password_entry.delete(0, "end")
+    password_entry.insert(0, password)
+    strength_test(None)
+    show_pwd_var.set(True)  # reveal it so they can copy it
+    toggle_password()
+    status_label.configure(text="🔑 Strong password generated!", text_color="#10b981")
+
 
 def handle_encrypt():  # Handle encrypt button click
     input_box.configure(state="disabled")  # Lock input during encryption
-    msg = input_box.get("0.0", "end-1c").strip()  # Get message text
+    msg = input_box.get("1.0", "end-1c").strip()  # Get message text
     pwd = password_entry.get()  # Get password
     if not msg or not pwd:  # Validate required fields
         status_label.configure(text="⚠️ Enter a password, hash amount and a message.", text_color="#f59e0b")
@@ -52,17 +124,21 @@ def handle_encrypt():  # Handle encrypt button click
         status_label.configure(text="⚠️ Iterations must be a number greater than 0.", text_color="#f59e0b")
         input_box.configure(state="normal")  # Re-enable input
         return  # Exit validation failed
-    iterations = max(100_000, int(hash_entry.get().strip()))  # Minimum 100k iterations
-    result = encrypt_text(msg, pwd, iterations)  # Perform encryption
+    raw_iterations = int(hash_entry.get().strip())  # The number the user typed
+    iterations = max(100_000, raw_iterations)  # Minimum 100k iterations
+    mode = enc_mode_switcher.get()  # Currently selected encryption mode
+    result = encrypt_with_mode(mode, msg, pwd, iterations)  # Perform encryption
     output_box.configure(state="normal")  # Temporarily enable output
     output_box.delete("1.0", "end")  # Clear previous output
     output_box.insert("1.0", result)  # Display encrypted result
     output_box.configure(state="disabled")  # Lock output to prevent editing
-    status_label.configure(text="🔒 Message encrypted!", text_color="#10b981")  # Success message
-    if status_label.cget("text") == "🔒 Message encrypted!":
-        input_box.configure(state="normal")  # Re-enable input
-        app.after(10000, lambda: status_label.configure(text="Ready", text_color="#6b7280"))  # Reset status after 10s
-        app.after(30000, lambda: wipe())  # Auto-wipe after 30s
+    if raw_iterations < 100_000:
+        status_label.configure(text="🔒 Message encrypted (iterations raised to 100,000 for security).", text_color="#f59e0b")
+    else:
+        status_label.configure(text="🔒 Message encrypted!", text_color="#10b981")  # Success message
+    input_box.configure(state="normal")  # Re-enable input regardless of message
+    app.after(10000, lambda: status_label.configure(text="Ready", text_color="#6b7280"))  # Reset status after 10s
+    app.after(30000, lambda: wipe())  # Auto-wipe after 30s
 
 
 def handle_decrypt():  # Handle decrypt button click
@@ -77,15 +153,15 @@ def handle_decrypt():  # Handle decrypt button click
 
     try:  # Attempt decryption
         iterations = max(100_000, int(hash_entry.get().strip()))  # Minimum 100k iterations
-        result = decrypt_text(token, pwd, iterations)  # Decrypt the message
+        result = decrypt_with_mode(token, pwd, iterations)  # Decrypt (mode auto-detected)
         output_box.configure(state="normal")  # Temporarily enable output
         output_box.delete("1.0", "end")  # Clear previous output
         output_box.insert("1.0", result)  # Display decrypted result
         output_box.configure(state="disabled")  # Lock output to prevent editing
         status_label.configure(text="🔓 Message decrypted!", text_color="#10b981")  # Success message
-        if status_label.cget("text") == "🔓 Message decrypted!":
-            app.after(10000, lambda: status_label.configure(text="Ready", text_color="#6b7280"))  # Reset status after 10s
-            app.after(30000, lambda: wipe())  # Auto-wipe after 30s
+        input_box.configure(state="normal")  # Re-enable input
+        app.after(10000, lambda: status_label.configure(text="Ready", text_color="#6b7280"))  # Reset status after 10s
+        app.after(30000, lambda: wipe())  # Auto-wipe after 30s
     except Exception:  # Handle decryption failure
         status_label.configure(text="❌ Wrong password or corrupted text.", text_color="#ef4444")  # Error message
         output_box.delete("1.0", "end")  # Clear output on error
@@ -103,6 +179,7 @@ def toggle_password():  # Toggle password visibility
         password_entry.configure(show="")  # Show password in plain text
     else:  # If checkbox is unchecked
         password_entry.configure(show="*")  # Hide password with asterisks
+
 
 def strength_test(event):  # Validate password strength in real-time
     p_strength = 0
@@ -126,6 +203,7 @@ def strength_test(event):  # Validate password strength in real-time
     if len(strength) == 0:  # Empty field
         strength_plabel.configure(text="Empty", text_color="#ef4444")
 
+
 def hash_strength_test(event):  # Validate hash iterations in real-time
     h_strength = 0
     strength_2 = hash_entry.get()
@@ -142,11 +220,18 @@ def hash_strength_test(event):  # Validate hash iterations in real-time
     if hash_entry.get().strip() == "":  # Empty after strip
         strength_hlabel.configure(text="Invalid", text_color="#ef4444")
 
-def quit_app():  # Gracefully close the application
+
+def paste_output():
+    text = pyperclip.paste()
+    input_box.delete("1.0", "end")
+    input_box.insert("1.0", text)
+
+def quit_app():  # Close the application
     app.destroy()
 
 
 c = 1  # Theme toggle counter
+
 
 def change_mode():  # Toggle between light and dark mode
     global c
@@ -169,11 +254,104 @@ def wipe():  # Clear all fields and reset UI
         app.after(5000, lambda: status_label.configure(text="Ready", text_color="grey"))  # Reset status after 5s
 
 
+def test_run():
+    wipe()
+    password_entry.insert(0, "DontUseThisPassword123!")
+    strength_test(None)
+    hash_entry.insert(0, "480000")
+    hash_strength_test(None)
+    input_box.insert("1.0", "If this can be decrypted EnigmaLite's core functionality is operational.")
+    encrypt_btn.invoke()
+
+def help_btn_fnc():
+    messagebox.showinfo("Guide", """1. Password: type a shared password if used for messaging or just type a normal safe password for personal use.
+2. Hash Amount: type a number like 480000. Below 100,000 inputs are raised to 100,000.
+3. Mode: pick PBKDF2HMAC, AES-GCM, or ChaCha20. Decrypt auto-detects it.
+4. Encrypt: type message → Encrypt → copy the Result.
+5. Decrypt: paste scrambled text → Decrypt → read the Result.
+6. Shortcuts: Ctrl+e encrypt, Ctrl+d decrypt, Ctrl+w clear, Ctrl+q close the app, Ctrl+h show this guide, Ctrl+t test run, Ctrl+m toggle theme, Ctrl+p gennerate a password, Ctrl+s to toggle password visibility, Ctrl+S to de-toggle, Ctrl+C copy output;
+7. Safety: auto-wipes 30 seconds after encrypt/decrypt. Clear All wipes now.
+
+If decryption fails, the password or hash amount is different.""")
+
+
+def accent_change(event):
+    # Color theme definitions
+    if accent_settings.get() == "Default Accent":
+        btn_fg = "#2b2b2b"
+        btn_hover = "#3b3b3b"
+        dd_fg = "#2b2b2b"
+        dd_hover = "#3b3b3b"
+        entry_border = "#555"
+    elif accent_settings.get() == "Pink":
+        btn_fg = "#be185d"
+        btn_hover = "#db2777"
+        dd_fg = "#be185d"
+        dd_hover = "#db2777"
+        entry_border = "#be185d"
+    elif accent_settings.get() == "Blue":
+        btn_fg = "#1d4ed8"
+        btn_hover = "#2563eb"
+        dd_fg = "#1d4ed8"
+        dd_hover = "#2563eb"
+        entry_border = "#1d4ed8"
+    elif accent_settings.get() == "Green":
+        btn_fg = "#15803d"
+        btn_hover = "#16a34a"
+        dd_fg = "#15803d"
+        dd_hover = "#16a34a"
+        entry_border = "#15803d"
+    elif accent_settings.get() == "Red":
+        btn_fg = "darkred"
+        btn_hover = "#ef4444"
+        dd_fg = "darkred"
+        dd_hover = "#ef4444"
+        entry_border = "darkred"
+    elif accent_settings.get() == "Purple":
+        btn_fg = "#7c3aed"
+        btn_hover = "#8b5cf6"
+        dd_fg = "#7c3aed"
+        dd_hover = "#8b5cf6"
+        entry_border = "#7c3aed"
+    elif accent_settings.get() == "Orange":
+        btn_fg = "#c2410c"
+        btn_hover = "#ea580c"
+        dd_fg = "#c2410c"
+        dd_hover = "#ea580c"
+        entry_border = "#c2410c"
+    elif accent_settings.get() == "Yellow":
+        btn_fg = "#a16207"
+        btn_hover = "#ca8a04"
+        dd_fg = "#a16207"
+        dd_hover = "#ca8a04"
+        entry_border = "#a16207"
+    else:
+        return
+
+    # Apply to all buttons
+    encrypt_button.configure(fg_color=btn_fg, hover_color=btn_hover)
+    decrypt_button.configure(fg_color=btn_fg, hover_color=btn_hover)
+    clear_button.configure(fg_color=btn_fg, hover_color=btn_hover)
+    help_button.configure(fg_color=btn_fg, hover_color=btn_hover)
+    pgen_button.configure(fg_color=btn_fg, hover_color=btn_hover)
+    test_run_button.configure(fg_color=btn_fg, hover_color=btn_hover)
+    paste_button.configure(fg_color=btn_fg, hover_color=btn_hover)
+    copy_button.configure(fg_color=btn_fg, hover_color=btn_hover)
+
+    # Apply to dropdown menus
+    accent_settings.configure(fg_color=dd_fg, button_color=dd_fg, button_hover_color=dd_hover)
+    enc_mode_switcher.configure(fg_color=dd_fg, button_color=dd_fg, button_hover_color=dd_hover)
+
+    # Apply to entries
+    password_entry.configure(border_color=entry_border)
+    hash_entry.configure(border_color=entry_border)
+
+
 # --- GUI SETUP ---
 ctk.set_appearance_mode("dark")  # Set default theme to dark
 app = ctk.CTk()  # Create main application window
 app.title("EnigmaLite")  # Set window title
-app.geometry("500x600")  # Set window dimensions
+app.geometry("500x650+300+100")  # Set window dimensions
 app.resizable(False, False)  # Disable window resizing
 
 # Character sets for password validation
@@ -184,14 +362,28 @@ symbols = list("!@#$%^&*()_+-=[]{}|;:,.<>?")
 
 
 # --- UI WIDGETS ---
-title_label = ctk.CTkLabel(app, text="🔐 EnigmaLite", font=("Segoe UI", 22, "bold"))  # App title
-title_label.pack(pady=(20, 10))  # Position title
+
+title_frame = ctk.CTkFrame(app, fg_color="transparent")  # Title row container
+title_frame.pack(fill="x", padx=30, pady=5)  # Expand horizontally
+
+accent_settings = ctk.CTkOptionMenu(title_frame, 
+    values=["Default Accent", "Pink", "Blue", "Green", "Orange", "Purple","Yellow","Red"],
+    command=accent_change,    
+    height=32,
+    fg_color="#2b2b2b",
+    button_color="#2b2b2b",        
+    button_hover_color="#3b3b3b")
+accent_settings.pack(pady=5, side="right")
+
+title_label = ctk.CTkLabel(title_frame, text="🔐 EnigmaLite", font=("Segoe UI", 22, "bold"))  # App title
+title_label.pack(side="left")  # Position title
+
 
 # Password input row
 pwd_frame = ctk.CTkFrame(app, fg_color="transparent")  # Password row container
 pwd_frame.pack(fill="x", padx=30, pady=5)  # Expand horizontally
 
-password_entry = ctk.CTkEntry(pwd_frame, placeholder_text="Shared Password", show="*", height=38)  # Password field
+password_entry = ctk.CTkEntry(pwd_frame, placeholder_text="Shared Password", show="*", height=38, border_color="#555")  # Password field
 password_entry.pack(side="left", fill="x", expand=True, padx=(0, 10))  # Left side, expandable
 password_entry.bind("<KeyRelease>", strength_test)  # Bind real-time validation
 
@@ -199,7 +391,7 @@ show_pwd_var = ctk.BooleanVar(value=False)  # Checkbox state variable
 show_pwd_check = ctk.CTkCheckBox(pwd_frame, text="Show", variable=show_pwd_var, command=toggle_password, width=60)  # Visibility toggle
 show_pwd_check.pack(side="right")  # Right side
 
-hash_entry = ctk.CTkEntry(pwd_frame, placeholder_text="Hash Amount", height=38)  # Hash iterations field
+hash_entry = ctk.CTkEntry(pwd_frame, placeholder_text="Hash Amount", height=38, border_color="#555")  # Hash iterations field
 hash_entry.pack(side="left", fill="x", expand=True, padx=(0, 10))  # Left side, expandable
 hash_entry.bind("<KeyRelease>", hash_strength_test)  # Bind real-time validation
 
@@ -223,11 +415,11 @@ input_box.pack(fill="x", padx=30)  # Expand horizontally
 btn_frame = ctk.CTkFrame(app, fg_color="transparent")  # Button container
 btn_frame.pack(fill="x", padx=30, pady=15)  # Expand horizontally
 
-encrypt_btn = ctk.CTkButton(btn_frame, text="Encrypt 🔒", command=handle_encrypt, height=38, font=("Segoe UI", 14, "bold"))  # Encrypt button
-encrypt_btn.pack(side="left", fill="x", expand=True, padx=(0, 8))  # Left side, expandable
+encrypt_button = ctk.CTkButton(btn_frame, text="Encrypt 🔒", command=handle_encrypt, height=38, font=("Segoe UI", 14, "bold"), fg_color="#2b2b2b", hover_color="#3b3b3b", border_width=1, border_color="#555")  # Encrypt button
+encrypt_button.pack(side="left", fill="x", expand=True, padx=(0, 8))  # Left side, expandable
 
-decrypt_btn = ctk.CTkButton(btn_frame, text="Decrypt 🔓", command=handle_decrypt, height=38, fg_color="#2b2b2b", hover_color="#3b3b3b", border_width=1, border_color="#555", font=("Segoe UI", 14, "bold"))  # Decrypt button
-decrypt_btn.pack(side="right", fill="x", expand=True, padx=(8, 0))  # Right side, expandable
+decrypt_button = ctk.CTkButton(btn_frame, text="Decrypt 🔓", command=handle_decrypt, height=38, fg_color="#2b2b2b", hover_color="#3b3b3b", border_width=1, border_color="#555", font=("Segoe UI", 14, "bold"))  # Decrypt button
+decrypt_button.pack(side="right", fill="x", expand=True, padx=(8, 0))  # Right side, expandable
 
 # Output text area
 ctk.CTkLabel(app, text="Result:", font=("Segoe UI", 13)).pack(anchor="w", padx=32, pady=(0, 2))  # Output label
@@ -241,14 +433,36 @@ bottom_frame.pack(fill="x", padx=30, pady=(12, 0))  # Expand horizontally
 clear_button = ctk.CTkButton(bottom_frame, text="Clear all", fg_color="#2b2b2b", hover_color="#3b3b3b", border_width=1, border_color="#555", command=wipe, width=110, height=32)  # Clear all button
 clear_button.pack(side="right")  # Right side
 
-copy_btn = ctk.CTkButton(bottom_frame, text="Copy Result", command=copy_output, width=110, height=32)  # Copy to clipboard
-copy_btn.pack(side="right", padx=(0, 10))  # Right side with padding
+copy_button = ctk.CTkButton(bottom_frame, text="Copy Result", command=copy_output, width=110, height=32, fg_color="#2b2b2b", hover_color="#3b3b3b", border_width=1, border_color="#555")  # Copy to clipboard
+copy_button.pack(side="right", padx=(0, 10))  # Right side with padding
 
-pgen_button = ctk.CTkButton(bottom_frame, text="Generate a password", command=pgen, width=70, height=32)  # Password generator
+pgen_button = ctk.CTkButton(bottom_frame, text="Generate a password", command=pgen, width=70, height=32, fg_color="#2b2b2b", hover_color="#3b3b3b", border_width=1, border_color="#555")  # Password generator
 pgen_button.pack(side="right", padx=(0, 10))  # Right side with padding
 
 mode_box = ctk.CTkSwitch(bottom_frame, text="💡", command=change_mode, width=80, height=32)  # Theme toggle
 mode_box.pack(side="right", padx=(0, 15))  # Right side with padding
+
+yes_another_button_layer = ctk.CTkFrame(app, fg_color="transparent")
+yes_another_button_layer.pack(fill="x", padx=30, pady=(12, 0))
+
+test_run_button = ctk.CTkButton(yes_another_button_layer, text="Test Run", command=test_run, width=70, height=32, fg_color="#2b2b2b", hover_color="#3b3b3b", border_width=1, border_color="#555")  # Test run button
+test_run_button.pack(side="left")  # Left side
+
+help_button = ctk.CTkButton(yes_another_button_layer, text="User Guide (Help)", command=help_btn_fnc, width=80, height=32, fg_color="#2b2b2b", hover_color="#3b3b3b", border_width=1, border_color="#555")  # Help button
+help_button.pack(side="left", padx=(10, 5))  # Left side with padding
+
+enc_mode_switcher = ctk.CTkOptionMenu(
+    yes_another_button_layer,
+    values=["PBKDF2HMAC", "AES-GCM", "ChaCha20"],
+    height=32,
+    fg_color="#2b2b2b",
+    button_color="#2b2b2b",        
+    button_hover_color="#3b3b3b"
+)  # Encryption mode dropdown
+enc_mode_switcher.pack(side="right")  # Right side
+
+paste_button = ctk.CTkButton(yes_another_button_layer, text="Paste Output", font=("Segoe UI", 12), width=110, height=32, command=paste_output, fg_color="#2b2b2b", hover_color="#3b3b3b", border_width=1, border_color="#555")  # Paste button
+paste_button.pack(side="right", padx=(5, 10))  # Right side with padding
 
 # Status bar
 rock_bottom = ctk.CTkFrame(app, fg_color="transparent")  # Status bar container
@@ -257,8 +471,8 @@ rock_bottom.pack(fill="x", padx=30, pady=(12, 0))  # Expand horizontally
 status_label = ctk.CTkLabel(rock_bottom, text="Ready", font=("Segoe UI", 12), text_color="gray")  # Status indicator
 status_label.pack(side="left")  # Left side
 
-moto = ctk.CTkLabel(rock_bottom, text="EnigmaLite Version 1.3", font=("Segoe UI", 12), text_color="gray")  # Version label
-moto.pack(side="right")  # Right side
+version_label = ctk.CTkLabel(rock_bottom, text="V.1.4", font=("Segoe UI", 12), text_color="gray")  # Version label
+version_label.pack(side="right")  # Right side
 
 # --- KEYBOARD SHORTCUTS ---
 # Global key bindings for power users
@@ -271,8 +485,11 @@ app.bind("<Control-p>", lambda e: pgen())  # Ctrl+P: Password generator
 app.bind("<Control-m>", lambda e: change_mode())  # Ctrl+M: Toggle theme
 app.bind("<Control-s>", lambda e: (show_pwd_var.set(True), toggle_password()))  # Ctrl+S: Show password
 app.bind("<Control-S>", lambda e: (show_pwd_var.set(False), toggle_password()))  # Ctrl+Shift+S: Hide password
-app.mainloop()  # Start the GUI event loop
+app.bind("<Control-h>", lambda e: help_btn_fnc())  # Ctrl+H: Show help
+app.bind("<Control-t>", lambda e: test_run())  # Ctrl+T: Test run
+app.bind("<Control-C>", lambda e: copy_output())  # Ctrl+C: Copy to clipboard
 
 # --- NOTE ---
 # Code comments in this file were generated by AI for clarity and documentation.
 # The actual code logic and implementation was written by the developer.
+
