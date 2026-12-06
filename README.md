@@ -1,4 +1,4 @@
-# EnigmaLite v1.4
+# EnigmaLite v1.5
 
 This is a project I made building with Python.
 
@@ -24,7 +24,8 @@ EnigmaLite is a lightweight messaging encryption system that uses industry-stand
 - **User Guide**: Built-in help documentation with shortcut reference
 - **Paste Output**: Quick-paste from clipboard to input field
 - **Responsive Design**: Compact size to fit any display
-- Secure and untraceable random password generator using the secrets library.
+- **Extreme Safety**: Secure and untraceable random password generator using the secrets library.
+- **Save load preferences** Configuration file to save and load your themes.
 
 ## Keyboard Shortcuts
 
@@ -78,7 +79,7 @@ Python, cryptography, CustomTkinter, pyperclip
 - Dynamic UI theming with color schemes
 - Auto-detection of encryption mode from ciphertext prefix
 
-## Improvements from v1.3
+## Improvements earlier versions:
 
 - Added 3 encryption modes: PBKDF2HMAC (default), AES-GCM, and ChaCha20-Poly1305
 - Auto-detects encryption mode during decryption (prefix-based: "GCM:" for AES-GCM, "CHA:" for ChaCha20)
@@ -95,11 +96,10 @@ Python, cryptography, CustomTkinter, pyperclip
 - Enhanced password generator to auto-reveal generated passwords and direct integration rather than external scripts
 - Updated version to v1.4
 - Secrets library for secure password generation
+- Configuration file to save and load themes automatically.
 
 ## Future Improvements
 
 - File encryption/decryption
-- Remember window position and theme settings
-- Asymmetric encryption (RSA/ECC support)
-
+- Encryption decryption history
 
