@@ -259,6 +259,7 @@ def wipe():  # Clear all fields and reset UI
 
 
 def test_run():
+    messagebox.showinfo("Test Run", "This will test the core functionality of EnigmaLite by encrypting and decrypting a message.")
     wipe()
     password_entry.insert(0, "DontUseThisPassword123!")
     strength_test(None)
