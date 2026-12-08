@@ -265,7 +265,11 @@ def test_run():
     hash_entry.insert(0, "480000")
     hash_strength_test(None)
     input_box.insert("1.0", "If this can be decrypted EnigmaLite's core functionality is operational.")
-    encrypt_btn.invoke()
+    encrypt_button.invoke()
+    messagebox.showinfo("Test Run", "Pressing ok will decrypt the message and show if the core functionality is operational.")
+    input_box.delete("1.0", "end")
+    input_box.insert("1.0", output_box.get("1.0", "end-1c"))
+    decrypt_button.invoke()
 
 def help_btn_fnc():
     messagebox.showinfo("Guide", """1. Password: type a shared password if used for messaging or just type a normal safe password for personal use.
@@ -459,7 +463,7 @@ help_button.pack(side="left", padx=(10, 5))  # Left side with padding
 
 enc_mode_switcher = ctk.CTkOptionMenu(
     yes_another_button_layer,
-    values=["PBKDF2HMAC", "AES-GCM", "ChaCha20"],
+    values=["Fernet", "AES-GCM", "ChaCha20"],
     height=32,
     fg_color="#2b2b2b",
     button_color="#2b2b2b",        
