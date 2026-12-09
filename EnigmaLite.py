@@ -6,6 +6,7 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC  # Key derivati
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # Encryption mode 2
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305 # Encryption mode 3
 from tkinter import messagebox # Shows message boxes; help guide
+from tkinter import filedialog # File dialog for encryption and decryprion of files
 import customtkinter as ctk  # Modern GUI framework
 import pyperclip  # Cross-platform clipboard operations
 import secrets # Safer version of the random import; good for securtiy
@@ -103,6 +104,117 @@ def decrypt_with_mode(token, password, iterations):  # Auto-detect mode from pre
     if token.startswith("CHA:"):
         return decrypt_chacha(token, password, iterations)
     return decrypt_text(token, password, iterations)  # default: Fernet (old messages)
+
+
+# --- FILE ENCRYPTION FUNCTIONS ---
+def encrypt_bytes_with_mode(mode, data, password, iterations):
+    salt = os.urandom(16)
+    if mode == "AES-GCM":
+        nonce = os.urandom(12)
+        key = _raw_key(password, salt, iterations)
+        ciphertext = AESGCM(key).encrypt(nonce, data, None)
+        return b"GCM:" + salt + nonce + ciphertext
+    if mode == "ChaCha20":
+        nonce = os.urandom(12)
+        key = _raw_key(password, salt, iterations)
+        ciphertext = ChaCha20Poly1305(key).encrypt(nonce, data, None)
+        return b"CHA:" + salt + nonce + ciphertext
+    key = make_key(password=password.encode(), salt=salt, iterations=iterations)
+    encrypted = Fernet(key).encrypt(data)
+    return salt + encrypted
+
+
+def decrypt_bytes_with_mode(raw_data, password, iterations):
+    if raw_data.startswith(b"GCM:"):
+        payload = raw_data[4:]
+        salt, nonce, ciphertext = payload[:16], payload[16:28], payload[28:]
+        key = _raw_key(password, salt, iterations)
+        return AESGCM(key).decrypt(nonce, ciphertext, None)
+    if raw_data.startswith(b"CHA:"):
+        payload = raw_data[4:]
+        salt, nonce, ciphertext = payload[:16], payload[16:28], payload[28:]
+        key = _raw_key(password, salt, iterations)
+        return ChaCha20Poly1305(key).decrypt(nonce, ciphertext, None)
+    salt, ciphertext = raw_data[:16], raw_data[16:]
+    key = make_key(password=password.encode(), salt=salt, iterations=iterations)
+    return Fernet(key).decrypt(ciphertext)
+
+
+def handle_encrypt_file():
+    pwd = password_entry.get()
+    if not pwd:
+        status_label.configure(text="⚠️ Enter a password and hash amount first.", text_color="#f59e0b")
+        return
+    if not hash_entry.get().strip().isdigit() or int(hash_entry.get().strip()) <= 0:
+        status_label.configure(text="⚠️ Iterations must be a number greater than 0.", text_color="#f59e0b")
+        return
+
+    file_path = filedialog.askopenfilename(title="Select a file to encrypt")
+    if not file_path:
+        return
+
+    try:
+        raw_iterations = int(hash_entry.get().strip())
+        iterations = max(100_000, raw_iterations)
+        mode = enc_mode_switcher.get()
+
+        with open(file_path, "rb") as f:
+            file_bytes = f.read()
+
+        encrypted_bytes = encrypt_bytes_with_mode(mode, file_bytes, pwd, iterations)
+
+        out_path = file_path + ".enc"
+        with open(out_path, "wb") as f:
+            f.write(encrypted_bytes)
+
+        if raw_iterations < 100_000:
+            status_label.configure(text="🔒 File encrypted (iterations raised to 100,000 for security).", text_color="#f59e0b")
+        else:
+            status_label.configure(text=f"🔒 File encrypted: {os.path.basename(out_path)}", text_color="#10b981")
+        app.after(10000, lambda: status_label.configure(text="Ready", text_color="#6b7280"))
+        app.after(30000, lambda: wipe())
+    except Exception:
+        status_label.configure(text="❌ File encryption failed.", text_color="#ef4444")
+
+
+def handle_decrypt_file():
+    pwd = password_entry.get()
+    if not pwd:
+        status_label.configure(text="⚠️ Enter a password and hash amount first.", text_color="#f59e0b")
+        return
+    if not hash_entry.get().strip().isdigit() or int(hash_entry.get().strip()) <= 0:
+        status_label.configure(text="⚠️ Iterations must be a number greater than 0.", text_color="#f59e0b")
+        return
+
+    file_path = filedialog.askopenfilename(
+        title="Select an encrypted file",
+        filetypes=[("Encrypted files", "*.enc"), ("All files", "*.*")]
+    )
+    if not file_path:
+        return
+
+    try:
+        iterations = max(100_000, int(hash_entry.get().strip()))
+
+        with open(file_path, "rb") as f:
+            encrypted_bytes = f.read()
+
+        decrypted_bytes = decrypt_bytes_with_mode(encrypted_bytes, pwd, iterations)
+
+        if file_path.endswith(".enc"):
+            out_path = file_path[:-4]
+        else:
+            folder, name = os.path.split(file_path)
+            out_path = os.path.join(folder, f"decrypted_{name}")
+
+        with open(out_path, "wb") as f:
+            f.write(decrypted_bytes)
+
+        status_label.configure(text=f"🔓 File decrypted: {os.path.basename(out_path)}", text_color="#10b981")
+        app.after(10000, lambda: status_label.configure(text="Ready", text_color="#6b7280"))
+        app.after(30000, lambda: wipe())
+    except Exception:
+        status_label.configure(text="❌ Wrong password or corrupted file.", text_color="#ef4444") # Red for error
 
 
 def pgen():
@@ -230,6 +342,7 @@ def paste_output():
     input_box.delete("1.0", "end")
     input_box.insert("1.0", text)
 
+
 def quit_app():  # Close the application
     app.destroy()
 
@@ -271,6 +384,7 @@ def test_run():
     input_box.delete("1.0", "end")
     input_box.insert("1.0", output_box.get("1.0", "end-1c"))
     decrypt_button.invoke()
+
 
 def help_btn_fnc():
     messagebox.showinfo("Guide", """1. Password: type a shared password if used for messaging or just type a normal safe password for personal use.
@@ -348,6 +462,8 @@ def accent_change(event):
     test_run_button.configure(fg_color=btn_fg, hover_color=btn_hover)
     paste_button.configure(fg_color=btn_fg, hover_color=btn_hover)
     copy_button.configure(fg_color=btn_fg, hover_color=btn_hover)
+    encrypt_file_button.configure(fg_color=btn_fg, hover_color=btn_hover)
+    decrypt_file_button.configure(fg_color=btn_fg, hover_color=btn_hover)
 
     # Apply to dropdown menus
     accent_settings.configure(fg_color=dd_fg, button_color=dd_fg, button_hover_color=dd_hover)
@@ -362,7 +478,7 @@ def accent_change(event):
 ctk.set_appearance_mode("dark")  # Set default theme to dark
 app = ctk.CTk()  # Create main application window
 app.title("EnigmaLite")  # Set window title
-app.geometry("500x650+300+100")  # Set window dimensions
+app.geometry("500x695+300+100")  # Set window dimensions
 app.resizable(False, False)  # Disable window resizing
 
 # Character sets for password validation
@@ -475,6 +591,16 @@ enc_mode_switcher.pack(side="right")  # Right side
 paste_button = ctk.CTkButton(yes_another_button_layer, text="Paste Output", font=("Segoe UI", 12), width=110, height=32, command=paste_output, fg_color="#2b2b2b", hover_color="#3b3b3b", border_width=1, border_color="#555")  # Paste button
 paste_button.pack(side="right", padx=(5, 10))  # Right side with padding
 
+# File encryption/decryption row
+file_frame = ctk.CTkFrame(app, fg_color="transparent")
+file_frame.pack(fill="x", padx=30, pady=(10, 0))
+
+encrypt_file_button = ctk.CTkButton(file_frame, text="Encrypt File 📁🔒", command=handle_encrypt_file, height=32, fg_color="#2b2b2b", hover_color="#3b3b3b", border_width=1, border_color="#555")
+encrypt_file_button.pack(side="left", fill="x", expand=True, padx=(0, 8))
+
+decrypt_file_button = ctk.CTkButton(file_frame, text="Decrypt File 📁🔓", command=handle_decrypt_file, height=32, fg_color="#2b2b2b", hover_color="#3b3b3b", border_width=1, border_color="#555")
+decrypt_file_button.pack(side="right", fill="x", expand=True, padx=(8, 0))
+
 # Status bar
 rock_bottom = ctk.CTkFrame(app, fg_color="transparent")  # Status bar container
 rock_bottom.pack(fill="x", padx=30, pady=(12, 0))  # Expand horizontally
@@ -482,7 +608,7 @@ rock_bottom.pack(fill="x", padx=30, pady=(12, 0))  # Expand horizontally
 status_label = ctk.CTkLabel(rock_bottom, text="Ready", font=("Segoe UI", 12), text_color="gray")  # Status indicator
 status_label.pack(side="left")  # Left side
 
-version_label = ctk.CTkLabel(rock_bottom, text="V.1.4", font=("Segoe UI", 12), text_color="gray")  # Version label
+version_label = ctk.CTkLabel(rock_bottom, text="V.1.6", font=("Segoe UI", 12), text_color="gray")  # Version label
 version_label.pack(side="right")  # Right side
 
 # --- KEYBOARD SHORTCUTS ---
