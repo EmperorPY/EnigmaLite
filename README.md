@@ -82,10 +82,9 @@ Python, cryptography, CustomTkinter, pyperclip
 
 ## Improvements earlier versions:
 
-- Added 3 encryption modes: PBKDF2HMAC (default), AES-GCM, and ChaCha20-Poly1305
+- Added 3 encryption modes: Fernet (default), AES-GCM, and ChaCha20-Poly1305
 - Auto-detects encryption mode during decryption (prefix-based: "GCM:" for AES-GCM, "CHA:" for ChaCha20)
-- Added accent color theming with 8 customizable color options
-- Accent colors apply to buttons, dropdown menus, and entry borders
+- Added accent color theming with 8 customizable color options that apply to buttons, dropdown menus, and entry borders
 - Added Test Run feature to verify encryption/decryption functionality
 - Added User Guide button with built-in help documentation
 - Added Paste Output button for quick clipboard pasting
@@ -95,7 +94,7 @@ Python, cryptography, CustomTkinter, pyperclip
 - Updated encryption minimum iterations to 100,000 for security
 - Improved error messages for invalid hash iterations
 - Enhanced password generator to auto-reveal generated passwords and direct integration rather than external scripts
-- Updated version to v1.4
+- Updated version to v1.6
 - Secrets library for secure password generation
 - Configuration file to save and load themes automatically.
 - File Decryption and Encryption
