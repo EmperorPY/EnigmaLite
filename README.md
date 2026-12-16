@@ -25,7 +25,7 @@ EnigmaLite is a lightweight messaging encryption system that uses industry-stand
 - **Paste Output**: Quick-paste from clipboard to input field
 - **Responsive Design**: Compact size to fit any display
 - **Extreme Safety**: Secure and untraceable random password generator using the secrets library.
-- **Save load preferences** Configuration file to save and load your themes.
+- **Save load preferences** Configuration file to save and load your themes, encryption modes and light and dark preferences.
 - **File system** File decryprion and encryption.
 
 ## Keyboard Shortcuts
@@ -79,6 +79,7 @@ Python, cryptography, CustomTkinter, pyperclip
 - Timer-based automation for security
 - Dynamic UI theming with color schemes
 - Auto-detection of encryption mode from ciphertext prefix
+- Advanced json file handling
 
 ## Improvements earlier versions:
 
@@ -96,10 +97,11 @@ Python, cryptography, CustomTkinter, pyperclip
 - Enhanced password generator to auto-reveal generated passwords and direct integration rather than external scripts
 - Updated version to v1.6
 - Secrets library for secure password generation
-- Configuration file to save and load themes automatically.
+- Configuration file to save and load themes and more automatically.
 - File Decryption and Encryption
 
 ## Future Improvements
 
 - Encryption decryption history
+- Save on start up choice (Through message box or something)
 
