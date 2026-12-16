@@ -1,16 +1,17 @@
 import os  # Handles file paths and generates random bytes
 import json  # Saves and loads settings cleanly in config.json
 import base64  # Encodes/decodes binary data to text format
-from cryptography.fernet import Fernet  # Symmetric encryption library
+from cryptography.fernet import Fernet  # Symmetric encryption library for Fernet mode
 from cryptography.hazmat.primitives import hashes  # Cryptographic hash functions
-from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC  # Key derivation function and encryption mode 1
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # Encryption mode 2
-from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305 # Encryption mode 3
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC  # Key derivation function
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # Encryption mode 2 (AES-GCM)
+from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305 # Encryption mode 3 (ChaCha20-Poly1305)
 from tkinter import messagebox # Shows message boxes; help guide
 from tkinter import filedialog # File dialog for encryption and decryprion of files
 import customtkinter as ctk  # Modern GUI framework
 import pyperclip  # Cross-platform clipboard operations
 import secrets # Safer version of the random import; good for securtiy
+
 
 script_dir = os.path.dirname(os.path.abspath(__file__)) 
 config_dir = os.path.join(script_dir, "config.json")
